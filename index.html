@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>출퇴근 찍기</title>
+<style>*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;background:#f3f6f3;color:#17251c;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:14px;background:#1c5c3a;color:#fff;font-weight:700;padding:16px;width:100%;cursor:pointer}
+button:disabled{opacity:.5}
+input,select{width:100%;padding:14px;border:1px solid #9fb0a4;border-radius:12px;background:#fff;font-size:18px}
+:focus-visible{outline:3px solid #e0a526;outline-offset:2px}
+
+main{max-width:420px;margin:0 auto;padding:40px 20px;min-height:100dvh;display:flex;flex-direction:column;gap:20px}
+#store{color:#4c6255;margin:0}h1{font-size:30px;line-height:1.3;margin:0}p{margin:0}
+form{display:grid;gap:16px}label{display:grid;gap:6px;font-weight:600}
+#go{padding:44px 16px;font-size:34px;border-radius:24px}#go.out{background:#a34313}
+#err{background:#fbe6dc;color:#7a2c08;padding:14px;border-radius:12px}
+</style></head><body><main>
+<p id="store"></p><h1 id="title" aria-live="polite">확인하는 중…</h1><p id="sub"></p>
+<form id="reg" hidden><label>이름<select id="name" required></select></label>
+<label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" required></label><button>이 폰 등록하기</button></form>
+<button id="go" hidden></button><p id="err" role="alert" hidden></p>
+</main><script src="config.js"></script><script>
+const $=i=>document.getElementById(i);let S={},dev;
+const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Seoul'});
+function say(t,s=''){$('title').textContent=t;$('sub').textContent=s}
+function err(m){$('err').textContent=m||'';$('err').hidden=!m}
+async function api(d){
+  try{const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({...d,dev,ticket:S.ticket})});return await r.json()}
+  catch(e){return{ok:false,msg:'인터넷 연결을 확인하고 QR을 다시 찍어 주세요.'}}
+}
+function show(r){
+  S=r;$('store').textContent=r.store||'';$('reg').hidden=$('go').hidden=true;err();
+  if(r.state==='register'){
+    if(!r.names.length)return say('등록할 수 있는 이름이 없어요','폰을 바꿨거나 다른 브라우저로 열었다면 사장님께 폰 등록 해제를 부탁하세요.');
+    say('처음 한 번만 등록할게요','등록한 뒤에는 이 폰으로만 출퇴근을 찍을 수 있어요.');
+    $('name').replaceChildren(new Option('이름을 고르세요',''),...r.names.map(n=>new Option(n,n)));$('reg').hidden=false;
+  }else{
+    const w=r.state==='working';
+    say(r.name+'님',w?hm(r.since)+'에 출근했어요.':'아직 출근 전이에요.');
+    $('go').textContent=w?'퇴근하기':'출근하기';$('go').className=w?'out':'';$('go').hidden=false;$('go').disabled=false;
+  }
+}
+$('reg').onsubmit=async e=>{e.preventDefault();const b=$('reg').querySelector('button');b.disabled=true;err();
+  const r=await api({a:'register',name:$('name').value,pin:$('pin').value.trim()});b.disabled=false;$('pin').value='';r.ok?show(r):err(r.msg)};
+const where=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),no,{enableHighAccuracy:true,timeout:15000}):no());
+$('go').onclick=async()=>{const b=$('go');b.disabled=true;err();let pos={};
+  if(S.gps){try{pos=await where()}catch(e){b.disabled=false;return err('위치를 확인하지 못했어요. 폰 설정에서 이 브라우저의 위치 권한을 허용해 주세요.')}}
+  const r=await api({a:S.state==='working'?'out':'in',...pos});
+  if(!r.ok){b.disabled=false;return err(r.msg)}
+  b.hidden=true;
+  if(r.done==='in')return say('출근 완료 '+hm(r.at),r.name+'님, 오늘도 잘 부탁드려요.');
+  const m=Math.max(0,Math.round((r.at-r.since)/60000)-r.rest);
+  say('퇴근 완료 '+hm(r.at),r.name+'님, '+Math.floor(m/60)+'시간 '+m%60+'분 일했어요'+(r.rest?' (휴게 '+r.rest+'분 제외)':'')+'. 수고하셨어요.');
+};
+async function start(){
+  const t=new URLSearchParams(location.hash.slice(1)).get('t');history.replaceState(null,'',location.pathname);
+  S={};err();$('reg').hidden=$('go').hidden=true;
+  if(!/^https:/.test(API_URL)&&!/^http:\/\/(localhost|127)/.test(API_URL))return say('아직 설정 전이에요','config.js 에 구글 웹 앱 주소를 붙여 넣어 주세요.');
+  if(/KAKAOTALK|NAVER\(|Instagram|FBAN|Line\//i.test(navigator.userAgent))return say('기본 카메라로 찍어 주세요','카카오톡이나 네이버 앱 말고 폰의 기본 카메라로 매장 QR을 찍어 주세요.');
+  if(!t)return say('매장 QR을 찍어 주세요','폰의 기본 카메라로 매장 화면의 QR을 비추면 됩니다.');
+  try{dev=localStorage.getItem('dev');if(!dev){dev=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('dev',dev)}}
+  catch(e){return say('이 브라우저에서는 쓸 수 없어요','시크릿 모드를 끄고 다시 찍어 주세요.')}
+  say('확인하는 중…');const r=await api({a:'open',t});r.ok?show(r):say('다시 찍어 주세요',r.msg);
+}
+addEventListener('hashchange',()=>{if(location.hash)start()});start();
+</script></body></html>
