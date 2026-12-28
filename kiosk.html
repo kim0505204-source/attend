@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#143d28">
 <title>매장 QR 화면</title>
 <style>*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100dvh;background:#f3f6f3;color:#17251c;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;line-height:1.5}
@@ -15,9 +16,11 @@ body{background:#143d28}main{min-height:100dvh;display:flex;flex-direction:colum
 #bar{width:min(66vmin,560px);height:8px;border-radius:8px;background:#ffffff33;overflow:hidden}#bar i{display:block;height:100%;background:#e0a526}
 form{background:#fff;color:#17251c;padding:28px;border-radius:20px;display:grid;gap:16px;width:min(400px,100%);text-align:left}form h1{font-size:24px;margin:0}form p{margin:0}
 #err{color:#a03208}
+@media(orientation:portrait){#qr,#bar{width:min(86vw,560px)}}
+#fs{margin:0;font-size:15px;opacity:.75}:fullscreen #fs{display:none}
 </style></head><body><main>
 <form id="f" hidden><h1>매장 화면 켜기</h1><label for="key">구글 시트 ‘설정’ 탭의 매장 화면 키</label><input id="key" autocomplete="off" autocapitalize="characters" required><button>켜기</button><p id="err" role="alert"></p></form>
-<p id="store" hidden></p><div id="clock" hidden></div><div id="qr" hidden></div><div id="bar" hidden><i></i></div><p id="hint" hidden>폰의 기본 카메라로 찍어 주세요</p>
+<p id="store" hidden></p><div id="clock" hidden></div><div id="qr" hidden></div><div id="bar" hidden><i></i></div><p id="hint" hidden>폰의 기본 카메라로 찍어 주세요</p><p id="fs" hidden>화면을 누르면 전체화면이 됩니다</p>
 </main><script src="config.js"></script><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -2330,7 +2333,9 @@ let wl;async function awake(){try{wl=await navigator.wakeLock.request('screen')}
 async function begin(k){k=k.trim().toUpperCase();$('err').textContent='';let r;
   try{r=await sync(k)}catch(e){r={ok:false,msg:'연결하지 못했어요. 인터넷과 config.js 의 주소를 확인해 주세요.'}}
   if(!r.ok){$('err').textContent=r.msg;$('f').hidden=false;return}
-  key=k;save(k);on=true;$('f').hidden=true;for(const i of['store','clock','qr','bar','hint'])$(i).hidden=false;awake();tick()}
+  key=k;save(k);on=true;$('f').hidden=true;for(const i of['store','clock','qr','bar','hint'])$(i).hidden=false;$('fs').hidden=!document.documentElement.requestFullscreen;awake();tick()}
+function full(){const d=document.documentElement;if(on&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(awake).catch(()=>{})}
+document.addEventListener('click',full);
 $('f').onsubmit=e=>{e.preventDefault();begin($('key').value)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){awake();sync(key).catch(()=>{})}});
 setInterval(tick,250);setInterval(()=>{if(on)sync(key).catch(()=>{})},1800000);
