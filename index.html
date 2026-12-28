@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#143d28">
 <title>출퇴근 찍기</title>
 <style>*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100dvh;background:#f3f6f3;color:#17251c;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;line-height:1.5}
@@ -9,20 +10,44 @@ button:disabled{opacity:.5}
 input,select{width:100%;padding:14px;border:1px solid #9fb0a4;border-radius:12px;background:#fff;font-size:18px}
 :focus-visible{outline:3px solid #e0a526;outline-offset:2px}
 
-main{max-width:420px;margin:0 auto;padding:40px 20px;min-height:100dvh;display:flex;flex-direction:column;gap:20px}
-#store{color:#4c6255;margin:0}h1{font-size:30px;line-height:1.3;margin:0}p{margin:0}
-form{display:grid;gap:16px}label{display:grid;gap:6px;font-weight:600}
-#go{padding:44px 16px;font-size:34px;border-radius:24px}#go.out{background:#a34313}
-#err{background:#fbe6dc;color:#7a2c08;padding:14px;border-radius:12px}
+body{--bg:#e9f0ea;--ink:#143d28;--dim:#4a6354;--btn:#1c5c3a;--btnink:#fff;background:var(--bg);color:var(--ink);transition:background .3s}
+body.working{--bg:#143d28;--ink:#fff;--dim:#b9d0c1;--btn:#f0b52e;--btnink:#2b1f00}
+main{max-width:440px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:22px 22px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--dim)}header p{margin:0}#store{font-weight:700;color:var(--ink)}
+#mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px 0}
+#title{margin:0;font-size:30px;line-height:1.3;letter-spacing:-.02em}#sub{margin:8px 0 0;font-size:17px;color:var(--dim)}
+#big{margin:22px 0 0;font-size:min(19vw,82px);font-weight:800;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#big small{font-size:.42em;font-weight:700;letter-spacing:0;margin:0 .22em 0 .06em}
+body.wait #title::before{content:"";display:block;width:38px;height:38px;margin-bottom:20px;border:4px solid #1c5c3a33;border-top-color:#1c5c3a;border-radius:50%;animation:r .9s linear infinite}
+body.fin #title::before{content:"";display:block;width:64px;height:64px;margin-bottom:20px;border-radius:50%;background:#1c5c3a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/44px no-repeat;animation:p .35s ease-out}
+@keyframes r{to{transform:rotate(1turn)}}@keyframes p{from{transform:scale(.6);opacity:0}}
+#slip{margin:26px 0 0;background:#fff;border-radius:18px;padding:8px 20px}
+#slip div{display:flex;justify-content:space-between;align-items:baseline;padding:13px 0;font-size:17px}#slip div+div{border-top:1px solid #dfe8e1}
+#slip dt{color:#4a6354}#slip dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}#slip .sum dd{font-size:24px}
+form{display:grid;gap:16px;margin-top:26px}label{display:grid;gap:7px;font-weight:700}input,select{height:56px;font-weight:400;color:#143d28}form button{margin-top:6px;height:60px;font-size:19px}
+#go{background:var(--btn);color:var(--btnink);height:84px;font-size:26px;border-radius:22px;letter-spacing:-.01em}#go:active{transform:scale(.98)}
+#err{margin:16px 0;background:#fbe6dc;color:#7a2c08;padding:14px 16px;border-radius:14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
-<p id="store"></p><h1 id="title" aria-live="polite">확인하는 중…</h1><p id="sub"></p>
+<header><p id="store"></p><p id="day"></p></header>
+<div id="mid"><h1 id="title" aria-live="polite"></h1><p id="sub"></p><p id="big" hidden></p><dl id="slip" hidden></dl>
 <form id="reg" hidden><label>이름<select id="name" required></select></label>
-<label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" required></label><button>이 폰 등록하기</button></form>
-<button id="go" hidden></button><p id="err" role="alert" hidden></p>
+<label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" required></label><button>이 폰 등록하기</button></form></div>
+<p id="err" role="alert" hidden></p><button id="go" hidden></button>
 </main><script src="config.js"></script><script>
 const $=i=>document.getElementById(i);let S={},dev;
 const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Seoul'});
-function say(t,s=''){$('title').textContent=t;$('sub').textContent=s}
+$('day').textContent=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'});
+let mode='';
+const dur=m=>[Math.floor(m/60),m%60];
+function face(m){mode=m;document.body.className=m;$('big').hidden=m!=='off'&&m!=='working';$('slip').hidden=true;paint()}
+function paint(){
+  if(mode==='off')$('big').textContent=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'});
+  if(mode==='working'){const[h,m]=dur(Math.max(0,Math.floor((Date.now()-S.since)/60000))),u=t=>Object.assign(document.createElement('small'),{textContent:t});$('big').replaceChildren(...(h?[h,u('시간')]:[]),m,u('분'))}
+}
+setInterval(paint,1000);
+function slip(rows){$('slip').replaceChildren(...rows.map(([k,v,c])=>{const d=document.createElement('div'),t=document.createElement('dt'),e=document.createElement('dd');t.textContent=k;e.textContent=v;if(c)d.className=c;d.append(t,e);return d}));$('slip').hidden=false}
+function say(t,s='',m=''){face(m);$('title').textContent=t;$('sub').textContent=s}
 function err(m){$('err').textContent=m||'';$('err').hidden=!m}
 async function api(d){
   try{const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({...d,dev,ticket:S.ticket})});return await r.json()}
@@ -36,21 +61,22 @@ function show(r){
     $('name').replaceChildren(new Option('이름을 고르세요',''),...r.names.map(n=>new Option(n,n)));$('reg').hidden=false;
   }else{
     const w=r.state==='working';
-    say(r.name+'님',w?hm(r.since)+'에 출근했어요.':'아직 출근 전이에요.');
+    say(r.name+'님',w?hm(r.since)+'에 출근해서 지금까지':'출근 준비되셨나요?',w?'working':'off');
     $('go').textContent=w?'퇴근하기':'출근하기';$('go').className=w?'out':'';$('go').hidden=false;$('go').disabled=false;
   }
 }
 $('reg').onsubmit=async e=>{e.preventDefault();const b=$('reg').querySelector('button');b.disabled=true;err();
   const r=await api({a:'register',name:$('name').value,pin:$('pin').value.trim()});b.disabled=false;$('pin').value='';r.ok?show(r):err(r.msg)};
 const where=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),no,{enableHighAccuracy:true,timeout:15000}):no());
-$('go').onclick=async()=>{const b=$('go');b.disabled=true;err();let pos={};
-  if(S.gps){try{pos=await where()}catch(e){b.disabled=false;return err('위치를 확인하지 못했어요. 폰 설정에서 이 브라우저의 위치 권한을 허용해 주세요.')}}
+$('go').onclick=async()=>{const b=$('go'),label=b.textContent;b.disabled=true;b.textContent='기록하는 중…';err();let pos={};const back=m=>{b.disabled=false;b.textContent=label;err(m)};
+  if(S.gps){try{pos=await where()}catch(e){return back('위치를 확인하지 못했어요. 폰 설정에서 이 브라우저의 위치 권한을 허용해 주세요.')}}
   const r=await api({a:S.state==='working'?'out':'in',...pos});
-  if(!r.ok){b.disabled=false;return err(r.msg)}
+  if(!r.ok)return back(r.msg);
   b.hidden=true;
-  if(r.done==='in')return say('출근 완료 '+hm(r.at),r.name+'님, 오늘도 잘 부탁드려요.');
+  if(r.done==='in'){say('출근 완료',r.name+'님, 오늘도 잘 부탁드려요.','fin');return slip([['출근 시간',hm(r.at),'sum']])}
   const m=Math.max(0,Math.round((r.at-r.since)/60000)-r.rest);
-  say('퇴근 완료 '+hm(r.at),r.name+'님, '+Math.floor(m/60)+'시간 '+m%60+'분 일했어요'+(r.rest?' (휴게 '+r.rest+'분 제외)':'')+'. 수고하셨어요.');
+  const[h,n]=dur(m);say('퇴근 완료',r.name+'님, 오늘도 수고하셨어요.','fin');
+  slip([['출근',hm(r.since)],['퇴근',hm(r.at)],...(r.rest?[['휴게',r.rest+'분']]:[]),['일한 시간',h+'시간 '+n+'분','sum']]);
 };
 async function start(){
   const t=new URLSearchParams(location.hash.slice(1)).get('t');history.replaceState(null,'',location.pathname);
@@ -60,7 +86,7 @@ async function start(){
   if(!t)return say('매장 QR을 찍어 주세요','폰의 기본 카메라로 매장 화면의 QR을 비추면 됩니다.');
   try{dev=localStorage.getItem('dev');if(!dev){dev=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('dev',dev)}}
   catch(e){return say('이 브라우저에서는 쓸 수 없어요','시크릿 모드를 끄고 다시 찍어 주세요.')}
-  say('확인하는 중…');const r=await api({a:'open',t});r.ok?show(r):say('다시 찍어 주세요',r.msg);
+  say('확인하는 중…','','wait');const r=await api({a:'open',t});r.ok?show(r):say('다시 찍어 주세요',r.msg);
 }
 addEventListener('hashchange',()=>{if(location.hash)start()});start();
 </script></body></html>
